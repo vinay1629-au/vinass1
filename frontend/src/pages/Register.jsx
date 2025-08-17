@@ -1,51 +1,64 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
 import axiosInstance from '../axiosConfig';
 
-const Register = () => {
-  const [formData, setFormData] = useState({ name: '', email: '', password: '' });
+const Register = ({ appTitle = 'RoadWatch Admin' }) => {
   const navigate = useNavigate();
+  const [formData, setFormData] = useState({ name: '', email: '', password: '' });
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => { document.title = `Create Account — ${appTitle}`; }, [appTitle]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSubmitting(true);
     try {
       await axiosInstance.post('/api/auth/register', formData);
-      alert('Registration successful. Please log in.');
-      navigate('/login');
-    } catch (error) {
-      alert('Registration failed. Please try again.');
+      alert('Registration successful. Please sign in.');
+      navigate('/login', { replace: true });
+    } catch (err) {
+      alert(err?.response?.data?.message || 'Registration failed');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="max-w-md mx-auto mt-20">
-      <form onSubmit={handleSubmit} className="bg-white p-6 shadow-md rounded">
-        <h1 className="text-2xl font-bold mb-4 text-center">Register</h1>
+    <div className="mx-auto max-w-md bg-white p-6 shadow rounded mt-6">
+      <h1 className="text-2xl font-bold mb-4">Create your account</h1>
+      <form onSubmit={handleSubmit}>
         <input
           type="text"
-          placeholder="Name"
+          placeholder="Full name"
+          className="w-full mb-3 p-2 border rounded"
           value={formData.name}
-          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          className="w-full mb-4 p-2 border rounded"
+          onChange={(e) => setFormData((s) => ({ ...s, name: e.target.value }))}
+          required
         />
         <input
           type="email"
           placeholder="Email"
+          className="w-full mb-3 p-2 border rounded"
           value={formData.email}
-          onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-          className="w-full mb-4 p-2 border rounded"
+          onChange={(e) => setFormData((s) => ({ ...s, email: e.target.value }))}
+          required
         />
         <input
           type="password"
-          placeholder="Password"
-          value={formData.password}
-          onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+          placeholder="Password (min 6 chars)"
           className="w-full mb-4 p-2 border rounded"
+          value={formData.password}
+          onChange={(e) => setFormData((s) => ({ ...s, password: e.target.value }))}
+          required
+          minLength={6}
         />
-        <button type="submit" className="w-full bg-green-600 text-white p-2 rounded">
-          Register
+        <button disabled={submitting} className="w-full bg-green-600 text-white p-2 rounded disabled:opacity-60">
+          {submitting ? 'Creating…' : 'Create Account'}
         </button>
       </form>
+      <p className="mt-4 text-sm">
+        Already have an account? <Link to="/login" className="text-blue-600">Sign in</Link>
+      </p>
     </div>
   );
 };

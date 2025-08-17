@@ -1,94 +1,91 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import axiosInstance from '../axiosConfig';
 
-const Profile = () => {
-  const { user } = useAuth(); // Access user token from context
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    university: '',
-    address: '',
-  });
-  const [loading, setLoading] = useState(false);
+const Profile = ({ appTitle = 'RoadWatch Admin' }) => {
+  const { user, login } = useAuth();
+  const [formData, setFormData] = useState({ name: '', email: '', university: '', address: '' });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => { document.title = `My Profile — ${appTitle}`; }, [appTitle]);
 
   useEffect(() => {
-    // Fetch profile data from the backend
     const fetchProfile = async () => {
-      setLoading(true);
       try {
-        const response = await axiosInstance.get('/api/auth/profile', {
+        const { data } = await axiosInstance.get('/api/auth/profile', {
           headers: { Authorization: `Bearer ${user.token}` },
         });
         setFormData({
-          name: response.data.name,
-          email: response.data.email,
-          university: response.data.university || '',
-          address: response.data.address || '',
+          name: data.name || '',
+          email: data.email || '',
+          university: data.university || '',
+          address: data.address || '',
         });
-      } catch (error) {
-        alert('Failed to fetch profile. Please try again.');
+      } catch (err) {
+        alert(err?.response?.data?.message || 'Failed to load profile');
       } finally {
         setLoading(false);
       }
     };
-
-    if (user) fetchProfile();
+    fetchProfile();
   }, [user]);
 
-  const handleSubmit = async (e) => {
+  const onSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    setSaving(true);
     try {
-      await axiosInstance.put('/api/auth/profile', formData, {
+      const { data } = await axiosInstance.put('/api/auth/profile', formData, {
         headers: { Authorization: `Bearer ${user.token}` },
       });
-      alert('Profile updated successfully!');
-    } catch (error) {
-      alert('Failed to update profile. Please try again.');
+      // refresh context user (token may be re-signed)
+      login({ ...user, name: data.name, email: data.email, token: data.token });
+      alert('Profile updated');
+    } catch (err) {
+      alert(err?.response?.data?.message || 'Update failed');
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
-  if (loading) {
-    return <div className="text-center mt-20">Loading...</div>;
-  }
+  if (loading) return <div className="p-6">Loading…</div>;
 
   return (
-    <div className="max-w-md mx-auto mt-20">
-      <form onSubmit={handleSubmit} className="bg-white p-6 shadow-md rounded">
-        <h1 className="text-2xl font-bold mb-4 text-center">Your Profile</h1>
+    <div className="mx-auto max-w-xl bg-white p-6 shadow rounded mt-6">
+      <h1 className="text-2xl font-bold mb-4">My Profile</h1>
+      <form onSubmit={onSubmit}>
         <input
           type="text"
-          placeholder="Name"
+          placeholder="Full name"
+          className="w-full mb-3 p-2 border rounded"
           value={formData.name}
-          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          className="w-full mb-4 p-2 border rounded"
+          onChange={(e) => setFormData((s) => ({ ...s, name: e.target.value }))}
+          required
         />
         <input
           type="email"
           placeholder="Email"
+          className="w-full mb-3 p-2 border rounded"
           value={formData.email}
-          onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-          className="w-full mb-4 p-2 border rounded"
+          onChange={(e) => setFormData((s) => ({ ...s, email: e.target.value }))}
+          required
         />
         <input
           type="text"
           placeholder="University"
+          className="w-full mb-3 p-2 border rounded"
           value={formData.university}
-          onChange={(e) => setFormData({ ...formData, university: e.target.value })}
-          className="w-full mb-4 p-2 border rounded"
+          onChange={(e) => setFormData((s) => ({ ...s, university: e.target.value }))}
         />
         <input
           type="text"
           placeholder="Address"
-          value={formData.address}
-          onChange={(e) => setFormData({ ...formData, address: e.target.value })}
           className="w-full mb-4 p-2 border rounded"
+          value={formData.address}
+          onChange={(e) => setFormData((s) => ({ ...s, address: e.target.value }))}
         />
-        <button type="submit" className="w-full bg-blue-600 text-white p-2 rounded">
-          {loading ? 'Updating...' : 'Update Profile'}
+        <button disabled={saving} className="w-full bg-blue-600 text-white p-2 rounded disabled:opacity-60">
+          {saving ? 'Saving…' : 'Save Changes'}
         </button>
       </form>
     </div>
